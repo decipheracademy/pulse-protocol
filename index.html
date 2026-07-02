@@ -1,0 +1,341 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>PULSE PROTOCOL — Operation Recovery</title>
+<link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@500;600;700&family=Manrope:wght@400;500;600;700&family=Space+Mono:wght@400;700&display=swap" rel="stylesheet">
+<style>
+:root{
+  --void:#0b0e17;
+  --panel:#121728;
+  --panel2:#1a2138;
+  --cyan:#2dd4f0;
+  --cyan-dim:#1a8aa3;
+  --magenta:#f0308a;
+  --amber:#ffb020;
+  --ok:#3ee08a;
+  --err:#ff4d6d;
+  --text:#eef2fb;
+  --muted:#6b7488;
+  --fog:#a0a8c0;
+}
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+html,body{height:100%;background:var(--void)}
+body{
+  font-family:'Manrope',sans-serif;color:var(--text);
+  overflow-x:hidden;min-height:100vh;
+  -webkit-tap-highlight-color:transparent;
+}
+body::before{
+  content:'';position:fixed;inset:0;z-index:0;pointer-events:none;
+  background:
+    radial-gradient(ellipse 55% 40% at 15% 0%, rgba(45,212,240,.08) 0%,transparent 60%),
+    radial-gradient(ellipse 50% 40% at 90% 100%, rgba(240,48,138,.07) 0%,transparent 60%);
+}
+.disp{font-family:'Chakra Petch',sans-serif}
+.mono{font-family:'Space Mono',monospace}
+button{font-family:inherit;cursor:pointer;border:none;background:none;color:inherit}
+.hidden{display:none !important}
+
+/* ===== SCREENS ===== */
+.screen{position:relative;z-index:1;min-height:100vh;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:2rem 1.25rem;text-align:center}
+.screen.compact{justify-content:flex-start;padding-top:1rem}
+
+/* ===== HOME ===== */
+.logo-pulse{width:96px;height:96px;border-radius:50%;position:relative;margin-bottom:1.6rem;
+  display:flex;align-items:center;justify-content:center;
+  background:radial-gradient(circle,rgba(45,212,240,.15),transparent 70%);}
+.logo-pulse svg{filter:drop-shadow(0 0 18px rgba(45,212,240,.6))}
+.logo-ring{position:absolute;inset:0;border-radius:50%;border:2px solid rgba(45,212,240,.35);animation:ringPulse 2.4s ease-out infinite}
+@keyframes ringPulse{0%{transform:scale(.8);opacity:.9}100%{transform:scale(1.6);opacity:0}}
+.title-main{font-weight:700;font-size:clamp(32px,9vw,52px);letter-spacing:1px;
+  background:linear-gradient(120deg,var(--cyan) 10%,var(--text) 50%,var(--magenta) 90%);
+  -webkit-background-clip:text;-webkit-text-fill-color:transparent;background-clip:text;
+  margin-bottom:.3rem;line-height:1.05}
+.title-sub{font-size:clamp(10px,2.6vw,12px);letter-spacing:4px;text-transform:uppercase;color:var(--muted);margin-bottom:1.6rem}
+.tagline{max-width:420px;color:var(--fog);font-size:14px;line-height:1.7;margin-bottom:2.2rem;font-weight:400}
+.btn-primary{
+  font-family:'Chakra Petch',sans-serif;font-weight:600;font-size:15px;letter-spacing:.5px;
+  padding:14px 38px;border-radius:10px;color:var(--void);
+  background:linear-gradient(120deg,var(--cyan),#7de8fa);
+  box-shadow:0 0 30px rgba(45,212,240,.35);transition:transform .15s ease, box-shadow .15s ease;
+}
+.btn-primary:active{transform:scale(.97)}
+.btn-ghost{
+  font-family:'Chakra Petch',sans-serif;font-size:12px;letter-spacing:1px;color:var(--muted);
+  padding:10px 20px;border-radius:8px;border:1px solid rgba(255,255,255,.08);margin-top:.9rem;
+  transition:all .2s;
+}
+.btn-ghost:hover,.btn-ghost:active{color:var(--text);border-color:rgba(45,212,240,.3)}
+
+/* ===== SESSION FIELDS ===== */
+.field-group{width:100%;max-width:340px;text-align:left;margin-bottom:1rem}
+.field-label{display:block;font-size:10px;letter-spacing:2px;color:var(--muted);margin-bottom:.4rem}
+.field-input{width:100%;padding:13px 16px;border-radius:10px;background:var(--panel);
+  border:1px solid rgba(255,255,255,.08);color:var(--text);font-size:15px;font-family:'Manrope',sans-serif;transition:border-color .2s}
+.field-input:focus{outline:none;border-color:var(--cyan);box-shadow:0 0 0 3px rgba(45,212,240,.12)}
+.field-input::placeholder{color:var(--muted)}
+.field-error{color:var(--err);font-size:12px;margin:.2rem 0 1rem;max-width:340px}
+
+/* ===== BAND SELECT ===== */
+.band-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;max-width:520px;width:100%;margin-top:.5rem}
+.band-card{
+  background:var(--panel);border:1px solid rgba(255,255,255,.06);border-radius:14px;
+  padding:20px 8px;transition:all .18s ease;position:relative;overflow:hidden;
+}
+.band-card::before{content:'';position:absolute;inset:0;background:radial-gradient(circle at 50% 0%,rgba(45,212,240,.12),transparent 70%);opacity:0;transition:opacity .2s}
+.band-card:active{transform:scale(.95);border-color:var(--cyan)}
+.band-card:active::before{opacity:1}
+.band-num{font-family:'Chakra Petch',sans-serif;font-weight:700;font-size:20px;color:var(--cyan);position:relative;z-index:1}
+.band-grades{font-size:11px;color:var(--fog);margin-top:2px;letter-spacing:.5px}
+
+/* ===== BRIEFING ===== */
+.brief-eyebrow{font-family:'Chakra Petch',sans-serif;font-size:10px;letter-spacing:3px;color:var(--cyan);text-transform:uppercase;margin-bottom:1rem;opacity:.8}
+.brief-body{max-width:480px;color:var(--fog);font-size:15px;line-height:1.8;margin-bottom:1.8rem}
+.brief-body strong{color:var(--text)}
+.zone-rail{display:flex;gap:10px;justify-content:center;margin-bottom:2rem;flex-wrap:wrap}
+.rail-node{width:52px;height:52px;border-radius:50%;border:2px solid rgba(255,255,255,.1);
+  display:flex;align-items:center;justify-content:center;font-size:20px;background:var(--panel);
+  transition:all .3s}
+.rail-node.done{border-color:var(--ok);background:rgba(62,224,138,.1);box-shadow:0 0 16px rgba(62,224,138,.25)}
+.rail-node.active{border-color:var(--cyan);box-shadow:0 0 16px rgba(45,212,240,.35);animation:nodeGlow 1.6s ease-in-out infinite}
+@keyframes nodeGlow{0%,100%{box-shadow:0 0 12px rgba(45,212,240,.25)}50%{box-shadow:0 0 22px rgba(45,212,240,.5)}}
+
+/* ===== HUD ===== */
+.hud{position:sticky;top:0;z-index:50;background:rgba(11,14,23,.92);backdrop-filter:blur(14px);
+  border-bottom:1px solid rgba(255,255,255,.06);padding:10px clamp(8px,3vw,14px);
+  display:flex;align-items:center;gap:clamp(6px,2.5vw,12px);overflow:hidden}
+.hud-score{font-family:'Space Mono',monospace;font-weight:700;color:var(--cyan);
+  font-size:clamp(14px,4.2vw,18px);flex:0 0 auto;transition:transform .2s;white-space:nowrap}
+.hud-score.bump{animation:scoreBump .3s ease}
+@keyframes scoreBump{50%{transform:scale(1.2);color:var(--amber)}}
+.hud-combo{display:flex;align-items:center;gap:4px;font-family:'Chakra Petch',sans-serif;
+  font-size:clamp(8px,2.3vw,11px);color:var(--magenta);letter-spacing:.3px;
+  flex:1 1 auto;min-width:0;justify-content:center;overflow:hidden;white-space:nowrap}
+.combo-bar{flex:1 1 auto;min-width:24px;max-width:70px;height:5px;background:rgba(255,255,255,.06);border-radius:8px;overflow:hidden}
+.combo-fill{height:100%;width:0%;background:linear-gradient(90deg,var(--magenta),var(--amber));transition:width .25s ease}
+.hud-timer{position:relative;width:clamp(34px,9vw,44px);height:clamp(34px,9vw,44px);flex:0 0 auto}
+.hud-timer svg{width:100%;height:100%;transform:rotate(-90deg)}
+.hud-timer-track{fill:none;stroke:rgba(255,255,255,.08);stroke-width:4}
+.hud-timer-fill{fill:none;stroke:var(--cyan);stroke-width:4;stroke-linecap:round;transition:stroke-dashoffset 1s linear, stroke .3s}
+.hud-timer-fill.warn{stroke:var(--amber)}
+.hud-timer-fill.danger{stroke:var(--err)}
+.hud-timer-num{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-family:'Space Mono',monospace;font-size:clamp(9px,2.6vw,11px);font-weight:700}
+.hud-pause{width:clamp(26px,7vw,32px);height:clamp(26px,7vw,32px);border-radius:8px;background:var(--panel);display:flex;align-items:center;justify-content:center;flex:0 0 auto;font-size:clamp(11px,3vw,14px)}
+@media(max-width:380px){.hud-combo #comboLabel{display:none}}
+
+.zone-wrap{max-width:640px;margin:0 auto;padding:1rem 1rem 3rem;position:relative;z-index:1}
+.zone-head{text-align:center;padding:1rem 0 .6rem}
+.zone-name{font-family:'Chakra Petch',sans-serif;font-weight:700;font-size:clamp(18px,4.5vw,24px);color:var(--text);letter-spacing:.5px}
+.zone-hint{font-size:12px;color:var(--fog);margin-top:.3rem}
+
+/* ===== COUNTDOWN ===== */
+.countdown-ov{position:fixed;inset:0;z-index:200;background:rgba(11,14,23,.96);display:flex;align-items:center;justify-content:center}
+.countdown-num{font-family:'Chakra Petch',sans-serif;font-weight:700;font-size:120px;color:var(--cyan);text-shadow:0 0 40px rgba(45,212,240,.6);animation:cdPop .9s ease}
+@keyframes cdPop{0%{transform:scale(.4);opacity:0}30%{transform:scale(1.1);opacity:1}100%{transform:scale(1);opacity:.9}}
+
+/* ===== ZONE 1: SUDOKU ===== */
+.sud-grid{display:grid;gap:3px;margin:1.2rem auto;width:min(92vw,380px);aspect-ratio:1/1;
+  background:rgba(255,255,255,.08);padding:3px;border-radius:10px}
+.sud-cell{background:var(--panel);display:flex;align-items:center;justify-content:center;
+  font-family:'Space Mono',monospace;font-weight:700;font-size:clamp(14px,4.5vw,22px);
+  border-radius:3px;transition:all .15s;position:relative;color:var(--text)}
+.sud-cell.given{background:var(--panel2);color:var(--fog)}
+.sud-cell.editable{cursor:pointer;color:var(--cyan)}
+.sud-cell.editable:active{background:rgba(45,212,240,.15)}
+.sud-cell.selected{outline:2px solid var(--cyan);z-index:2}
+.sud-cell.wrong{animation:cellWrong .35s ease}
+@keyframes cellWrong{0%,100%{background:var(--panel)}50%{background:rgba(255,77,109,.35)}}
+.sud-cell.correct-flash{animation:cellRight .4s ease}
+@keyframes cellRight{0%{background:rgba(62,224,138,.4)}100%{background:var(--panel)}}
+.num-picker{display:flex;gap:8px;justify-content:center;flex-wrap:wrap;margin-top:.6rem}
+.num-btn{width:44px;height:44px;border-radius:10px;background:var(--panel);border:1px solid rgba(255,255,255,.08);
+  font-family:'Space Mono',monospace;font-weight:700;font-size:17px;color:var(--text);transition:all .15s}
+.num-btn:active{background:var(--cyan);color:var(--void);transform:scale(.94)}
+
+/* ===== ZONE 2: SPOT THE DIFFERENCE ===== */
+.spot-imgs{display:flex;flex-direction:column;gap:10px;margin-top:.8rem}
+.spot-img-box{position:relative;border-radius:12px;overflow:hidden;border:1px solid rgba(255,255,255,.08)}
+.spot-img-box img{display:block;width:100%;height:auto;user-select:none;-webkit-user-drag:none}
+.spot-label{position:absolute;top:8px;left:8px;background:rgba(11,14,23,.75);backdrop-filter:blur(6px);
+  font-family:'Chakra Petch',sans-serif;font-size:10px;letter-spacing:1.5px;color:var(--cyan);
+  padding:4px 10px;border-radius:6px;text-transform:uppercase}
+.hit-marker{position:absolute;border:2px solid var(--ok);border-radius:8px;background:rgba(62,224,138,.18);
+  pointer-events:none;animation:hitPop .4s ease}
+@keyframes hitPop{0%{transform:scale(.5);opacity:0}60%{transform:scale(1.08);opacity:1}100%{transform:scale(1)}}
+.miss-flash{position:absolute;width:26px;height:26px;border-radius:50%;background:rgba(255,77,109,.5);
+  pointer-events:none;transform:translate(-50%,-50%);animation:missFade .5s ease forwards}
+@keyframes missFade{0%{opacity:1;transform:translate(-50%,-50%) scale(.6)}100%{opacity:0;transform:translate(-50%,-50%) scale(1.6)}}
+.found-count{text-align:center;font-family:'Space Mono',monospace;font-size:13px;color:var(--fog);margin-top:.6rem}
+.found-count b{color:var(--ok)}
+
+/* ===== ZONE 3: CIPHER ===== */
+.cipher-key{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;margin:1rem 0;padding:14px;
+  background:var(--panel);border-radius:12px;border:1px solid rgba(255,255,255,.06)}
+.key-pair{display:flex;flex-direction:column;align-items:center;gap:2px;min-width:38px}
+.key-symbol{font-size:20px}
+.key-letter{font-family:'Space Mono',monospace;font-size:11px;color:var(--cyan);font-weight:700}
+.key-pair.decoy .key-letter{color:var(--muted)}
+.cipher-msg{display:flex;flex-wrap:wrap;gap:14px;justify-content:center;margin:1.4rem 0}
+.cipher-word{display:flex;gap:6px}
+.cipher-slot{display:flex;flex-direction:column;align-items:center;gap:6px}
+.cipher-sym{font-size:26px}
+.cipher-input{width:34px;height:38px;border-radius:8px;background:var(--panel);border:1px solid rgba(255,255,255,.1);
+  text-align:center;font-family:'Space Mono',monospace;font-size:16px;font-weight:700;color:var(--text);text-transform:uppercase}
+.cipher-input:focus{outline:2px solid var(--cyan);border-color:var(--cyan)}
+.cipher-input.correct{border-color:var(--ok);color:var(--ok)}
+.cipher-input.wrong{border-color:var(--err);animation:cellWrong .35s ease}
+.key-hidden-note{font-size:12px;color:var(--amber);margin-top:.4rem;font-family:'Chakra Petch',sans-serif;letter-spacing:.5px}
+.btn-check{margin-top:1rem}
+
+/* ===== ZONE RESULT ===== */
+.zr-stars{font-size:40px;letter-spacing:6px;margin:1rem 0}
+.zr-breakdown{background:var(--panel);border-radius:12px;padding:16px 20px;max-width:340px;margin:1rem auto;text-align:left}
+.zr-row{display:flex;justify-content:space-between;font-size:13px;color:var(--fog);padding:5px 0}
+.zr-row b{color:var(--text)}
+
+/* ===== RESULT CARD ===== */
+.result-card{width:100%;max-width:340px;background:linear-gradient(160deg,var(--panel),var(--panel2));
+  border:1px solid rgba(45,212,240,.2);border-radius:16px;padding:18px 22px;margin:1rem 0;
+  box-shadow:0 0 30px rgba(45,212,240,.08)}
+.rc-row{display:flex;justify-content:space-between;font-size:12px;color:var(--fog);padding:4px 0;letter-spacing:.5px}
+.rc-row b{color:var(--text);font-family:'Chakra Petch',sans-serif}
+.rc-verify{margin-top:10px;padding-top:10px;border-top:1px dashed rgba(255,255,255,.12);
+  text-align:center;color:var(--cyan);font-size:13px;font-weight:700;letter-spacing:1px}
+.verify-note{font-size:11px;color:var(--muted);max-width:320px;margin-bottom:1.2rem;line-height:1.6}
+.final-grade{font-family:'Chakra Petch',sans-serif;font-weight:700;font-size:80px;
+  background:linear-gradient(120deg,var(--cyan),var(--magenta));-webkit-background-clip:text;-webkit-text-fill-color:transparent;
+  line-height:1}
+.final-score{font-family:'Space Mono',monospace;font-size:22px;color:var(--text);margin:.4rem 0 1.2rem}
+.final-table{width:100%;max-width:420px;background:var(--panel);border-radius:12px;padding:16px 20px;margin-bottom:1.2rem}
+.final-table .zr-row{border-bottom:1px solid rgba(255,255,255,.05)}
+.final-table .zr-row:last-child{border-bottom:none}
+.achv-list{display:flex;gap:8px;flex-wrap:wrap;justify-content:center;margin-bottom:1.4rem;max-width:420px}
+.achv-badge{font-size:11px;background:rgba(240,48,138,.12);color:var(--magenta);border:1px solid rgba(240,48,138,.3);
+  padding:6px 12px;border-radius:20px;font-family:'Chakra Petch',sans-serif;letter-spacing:.3px}
+
+/* ===== PAUSE ===== */
+.pause-ov{position:fixed;inset:0;z-index:300;background:rgba(11,14,23,.94);display:flex;flex-direction:column;
+  align-items:center;justify-content:center;gap:12px}
+.pause-ov .btn-primary,.pause-ov .btn-ghost{width:220px}
+
+@media(max-width:420px){.band-grid{grid-template-columns:repeat(2,1fr)}}
+</style>
+</head>
+<body>
+<canvas id="fxCanvas" style="position:fixed;inset:0;z-index:0;pointer-events:none"></canvas>
+
+<!-- ============ HOME ============ -->
+<div id="screen-home" class="screen">
+  <div class="logo-pulse"><div class="logo-ring"></div>
+    <svg width="52" height="52" viewBox="0 0 52 52"><circle cx="26" cy="26" r="8" fill="#2dd4f0"/><circle cx="26" cy="26" r="18" fill="none" stroke="#2dd4f0" stroke-width="2" opacity=".5"/></svg>
+  </div>
+  <div class="title-main disp">PULSE PROTOCOL</div>
+  <div class="title-sub disp">Operation Recovery · Skill Challenge Friday</div>
+  <p class="tagline">A package has gone missing. Three signals stand between you and recovery. Observe. Deduce. Decode. You have 15 minutes.</p>
+  <button class="btn-primary" onclick="Game.goTo('session')">START MISSION</button>
+  <button class="btn-ghost" onclick="Audio2.toggleMute()" id="muteBtn">🔊 SOUND ON</button>
+</div>
+
+<!-- ============ SESSION START (name + session code) ============ -->
+<div id="screen-session" class="screen hidden">
+  <div class="brief-eyebrow disp">AGENT REGISTRATION</div>
+  <div class="tagline" style="margin-bottom:1.4rem">Enter your details to begin. Your result card at the end will carry this name.</div>
+  <div class="field-group">
+    <label class="field-label disp" for="agentName">AGENT NAME</label>
+    <input type="text" id="agentName" class="field-input" placeholder="Enter your name" maxlength="30" autocomplete="off">
+  </div>
+  <div class="field-group">
+    <label class="field-label disp" for="sessionCode">SESSION CODE</label>
+    <input type="text" id="sessionCode" class="field-input mono" placeholder="e.g. DA-0714" maxlength="20" autocomplete="off" style="text-transform:uppercase">
+  </div>
+  <div class="field-error hidden" id="sessionError">Enter your name and session code to continue.</div>
+  <button class="btn-primary" onclick="Game.confirmSession()">CONTINUE</button>
+</div>
+
+<!-- ============ BAND SELECT ============ -->
+<div id="screen-band" class="screen hidden">
+  <div class="brief-eyebrow disp">SELECT YOUR GRADE</div>
+  <div class="band-grid" id="bandGrid"></div>
+</div>
+
+<!-- ============ BRIEFING ============ -->
+<div id="screen-brief" class="screen hidden compact">
+  <div class="brief-eyebrow disp">MISSION BRIEFING</div>
+  <p class="brief-body" id="briefText"></p>
+  <div class="zone-rail" id="zoneRail"></div>
+  <button class="btn-primary" onclick="Game.startZone(1)">BEGIN OPERATION 1</button>
+</div>
+
+<!-- ============ ZONE SCREEN ============ -->
+<div id="screen-zone" class="screen hidden" style="padding:0;display:block">
+  <div class="hud">
+    <div class="hud-score mono" id="hudScore">0</div>
+    <div class="hud-combo">
+      <span id="comboLabel">COMBO</span>
+      <div class="combo-bar"><div class="combo-fill" id="comboFill"></div></div>
+    </div>
+    <div class="hud-timer">
+      <svg width="44" height="44" viewBox="0 0 44 44"><circle class="hud-timer-track" cx="22" cy="22" r="18"/><circle class="hud-timer-fill" id="timerRing" cx="22" cy="22" r="18" stroke-dasharray="113" stroke-dashoffset="0"/></svg>
+      <div class="hud-timer-num mono" id="timerNum">0</div>
+    </div>
+    <button class="hud-pause" onclick="Game.pause()">⏸</button>
+  </div>
+  <div class="zone-wrap">
+    <div class="zone-head">
+      <div class="zone-name disp" id="zoneName"></div>
+      <div class="zone-hint" id="zoneHint"></div>
+    </div>
+    <div id="zoneBody"></div>
+  </div>
+</div>
+
+<!-- ============ ZONE RESULT ============ -->
+<div id="screen-zoneresult" class="screen hidden">
+  <div class="brief-eyebrow disp" id="zrTitle">FRAGMENT RECOVERED</div>
+  <div class="zr-stars" id="zrStars">★★★</div>
+  <div class="zr-breakdown">
+    <div class="zr-row"><span>Base score</span><b id="zrBase">0</b></div>
+    <div class="zr-row"><span>Combo bonus</span><b id="zrCombo">0</b></div>
+    <div class="zr-row"><span>Speed bonus</span><b id="zrSpeed">0</b></div>
+    <div class="zr-row"><span>Zone total</span><b id="zrTotal">0</b></div>
+  </div>
+  <button class="btn-primary" id="zrNextBtn" onclick="Game.nextZone()">CONTINUE</button>
+</div>
+
+<!-- ============ FINAL RESULTS ============ -->
+<div id="screen-final" class="screen hidden">
+  <div class="brief-eyebrow disp">MISSION COMPLETE</div>
+  <div class="final-grade disp" id="finalGrade">S</div>
+  <div class="final-score mono" id="finalScore">0 PTS</div>
+  <div class="result-card" id="resultCard">
+    <div class="rc-row"><span>AGENT</span><b id="rcName">—</b></div>
+    <div class="rc-row"><span>GRADE</span><b id="rcGrade">—</b></div>
+    <div class="rc-row"><span>SESSION</span><b id="rcSession">—</b></div>
+    <div class="rc-row"><span>TIME</span><b id="rcTime">—</b></div>
+    <div class="rc-verify mono" id="rcVerify">VERIFY: ———</div>
+  </div>
+  <div class="final-table" id="finalTable"></div>
+  <div class="achv-list" id="achvList"></div>
+  <p class="verify-note">Screenshot this card to share your result. The VERIFY code lets your facilitator confirm it wasn't edited.</p>
+  <button class="btn-primary" onclick="location.reload()">PLAY AGAIN</button>
+</div>
+
+<!-- ============ COUNTDOWN OVERLAY ============ -->
+<div id="countdownOv" class="countdown-ov hidden"><div class="countdown-num disp" id="countdownNum">3</div></div>
+
+<!-- ============ PAUSE OVERLAY ============ -->
+<div id="pauseOv" class="pause-ov hidden">
+  <div class="brief-eyebrow disp" style="margin-bottom:1rem">PAUSED</div>
+  <button class="btn-primary" onclick="Game.resume()">RESUME</button>
+  <button class="btn-ghost" onclick="Game.restartZone()">RESTART ZONE</button>
+  <button class="btn-ghost" onclick="location.reload()">EXIT MISSION</button>
+</div>
+
+<script src="data.js"></script>
+<script src="audio.js"></script>
+<script src="fx.js"></script>
+<script src="game.js"></script>
+</body>
+</html>
